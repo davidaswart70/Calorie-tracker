@@ -1,7 +1,7 @@
 // Week menu and shopping list (shown as tabs on the Cookbook screen).
 import * as N from '../nutrition.js';
-import { esc, fmt0, fmt1, kcal, kj, macroLine, sourceBadge, openSheet, icon, toast, prettyDate } from '../ui.js';
-import { parsePlan, planDays, mealIngredients, shoppingList, amountLabel, parseTicks, ticksValue, GROUP_ORDER } from '../plan.js';
+import { esc, fmt0, fmt1, kcal, kj, macroLine, sourceBadge, openSheet, icon, toast, prettyDate, saveInBackground } from '../ui.js';
+import { parsePlan, planDays, mealIngredients, shoppingList, amountLabel, parseTicks, ticksValue, GROUP_ORDER, swapOptions, withSwap } from '../plan.js';
 import { openLogSheet } from './log.js';
 
 const noPlan = '<section class="card glass"><div class="empty"><p>No week menu yet. Ask Claude to make one and it will show up here.</p></div></section>';
@@ -25,12 +25,12 @@ export function renderMenu(el, app) {
         <div><div class="small muted">Protein</div><b class="num">${fmt0(avg.protein)} g</b></div>
         <div><div class="small muted">Target</div><b class="num">${target.kcal ? `${fmt0(target.kcal)} kcal` : '—'}</b></div>
       </div>
-      <p class="tiny" style="margin:10px 0 0">Tap a meal for its recipe and to log it. Calories update when you change a recipe in the Cookbook.</p>
+      <p class="tiny" style="margin:10px 0 0">Tap a meal for its recipe, to log it, or to swap it for something with about the same calories.</p>
     </section>
     ${days.map((d, i) => `
       <section class="card glass plan-day${d.date === today ? ' today' : ''}">
         <div class="card-head"><h2>${esc(d.day)}${d.date === today ? ' <span class="today-tag">Today</span>' : ''}</h2>
-          <span class="small muted num">${fmt0(d.total.kcal)} kcal · ${fmt0(d.total.protein)} g protein</span></div>
+          <span class="small num ${target.kcal && d.total.kcal > target.kcal + 0.5 ? 'over' : 'muted'}">${fmt0(d.total.kcal)} kcal · ${fmt0(d.total.protein)} g protein</span></div>
         ${d.prep ? `<div class="notice ok" style="margin-bottom:8px">${icon.pencil.replace('width="24" height="24"', 'width="14" height="14"')} ${esc(d.prep)}</div>` : ''}
         <ul class="list">${d.meals.map((m, j) => `
           <li class="tap" data-day="${i}" data-meal="${j}">
@@ -42,13 +42,15 @@ export function renderMenu(el, app) {
 
   el.querySelectorAll('[data-meal]').forEach((li) => {
     li.onclick = () => {
-      const m = days[li.dataset.day].meals[li.dataset.meal];
-      if (m.item) openMealDetail(app, m);
+      const di = Number(li.dataset.day), mi = Number(li.dataset.meal);
+      const m = days[di].meals[mi];
+      const swap = () => openSwapSheet(app, plan, di, mi, target.kcal);
+      if (m.item) openMealDetail(app, m, swap); else swap();
     };
   });
 }
 
-function openMealDetail(app, m) {
+function openMealDetail(app, m, swap) {
   const ings = mealIngredients(app.data, m, m.item);
   const method = m.type === 'recipe' ? String(m.item.notes || '').trim() : '';
   openSheet(m.item.name, (body, close) => {
@@ -63,11 +65,46 @@ function openMealDetail(app, m) {
           <div class="value num">${g.unit === 'serving' ? `× ${fmt1(g.quantity)}` : `${fmt0(g.quantity)} ${esc(g.unit)}`}</div></li>`).join('')}</ul>
         ${N.num(m.item.servings) > 1 ? `<p class="tiny" style="margin:6px 0 0">The whole recipe makes ${fmt0(m.item.servings)} servings; these are the amounts for your portion.</p>` : ''}</div>` : ''}
       ${method ? `<div><h3 class="small" style="margin:4px 0 6px">Method & notes</h3><p class="small" style="margin:0;white-space:pre-line">${esc(method.replace(/ (\d+)\. /g, '\n$1. '))}</p></div>` : ''}
-      <div class="sheet-actions"><button class="btn block" id="log">${icon.plus} Log this</button></div>`;
+      <div class="sheet-actions"><button class="btn" id="log">${icon.plus} Log this</button>
+        <button class="btn secondary" id="swap">Swap</button></div>`;
+    body.querySelector('#swap').onclick = () => { close(); setTimeout(swap, 320); };
     body.querySelector('#log').onclick = () => {
       close();
       setTimeout(() => openLogSheet(app, { type: m.type, item: m.item, qty: m.qty ?? 1, unit: m.unit || 'serving' }), 320);
     };
+  });
+}
+
+/** Pick something else for one meal; only options that keep the day within the target can be chosen. */
+function openSwapSheet(app, plan, dayIndex, mealIndex, maxKcal) {
+  const { current, dayTotal, suggested, more } = swapOptions(app.data, plan, dayIndex, mealIndex, maxKcal);
+  const day = plan.days[dayIndex];
+  const diffLabel = (o) => (Math.abs(o.diff) < 25 ? 'about the same' : `${o.diff > 0 ? '+' : '−'}${fmt0(Math.abs(o.diff))} kcal`);
+  const row = (o, i, list) => `
+    <li class="${o.fits ? 'tap' : 'disabled'}" data-list="${list}" data-i="${i}">
+      <div class="grow"><div class="title">${esc(o.item.name)}</div>
+        <div class="sub num">${o.fits ? `${esc(diffLabel(o))} · day ${fmt0(o.newTotal)} kcal` : `would put the day ${fmt0(o.newTotal - maxKcal)} kcal over`}</div></div>
+      <div class="value num">${fmt0(o.n.kcal)}<small>${fmt0(o.n.protein)} g P</small></div>
+    </li>`;
+  const fitsMore = more.filter((o) => o.fits);
+
+  openSheet(`Swap ${String(current.slot || 'meal').toLowerCase()}`, (body, close) => {
+    body.innerHTML = `
+      <p class="small muted" style="margin:0">${esc(day.day)} · now ${fmt0(current.n.kcal)} kcal · day ${fmt0(dayTotal)}${maxKcal ? ` of ${fmt0(maxKcal)}` : ''} kcal</p>
+      ${suggested.length ? `<div><h3 class="small" style="margin:4px 0 6px">Suggestions</h3><ul class="list">${suggested.map((o, i) => row(o, i, 'suggested')).join('')}</ul></div>` : ''}
+      ${fitsMore.length ? `<div><h3 class="small" style="margin:4px 0 6px">More from your Cookbook</h3><ul class="list">${fitsMore.map((o, i) => row(o, i, 'more')).join('')}</ul></div>` : ''}
+      ${!suggested.length && !fitsMore.length ? '<p class="small muted">Nothing else fits this day.</p>' : ''}`;
+    const lists = { suggested, more: fitsMore };
+    body.querySelectorAll('li.tap').forEach((li) => {
+      li.onclick = () => {
+        const o = lists[li.dataset.list][li.dataset.i];
+        const next = withSwap(plan, dayIndex, mealIndex, o.meal);
+        app.data.settings.mealPlan = JSON.stringify(next);
+        close();
+        app.render();
+        saveInBackground(app, () => app.store.saveSettings({ mealPlan: JSON.stringify(next) }), `${day.day}: ${o.item.name}`);
+      };
+    });
   });
 }
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePlan, planDays, shoppingList, amountLabel, parseTicks, ticksValue } from '../js/plan.js';
+import { parsePlan, planDays, shoppingList, amountLabel, parseTicks, ticksValue, swapOptions, withSwap } from '../js/plan.js';
 
 const foods = [
   { id: 'mince', name: 'Beef mince', unit: 'g', kcal: 250, protein: 17.5, carbs: 0, fat: 20, source: 'estimated' },
@@ -54,4 +54,23 @@ test('ticks belong to one plan', () => {
   const v = ticksValue(plan, new Set(['food:egg']));
   assert.deepEqual([...parseTicks({ shoppingTicks: v }, plan)], ['food:egg']);
   assert.equal(parseTicks({ shoppingTicks: v }, { ...plan, start: '2026-12-14' }).size, 0);
+});
+
+test('swap options keep the day under the maximum', () => {
+  const p = {
+    ...plan,
+    options: { Dinner: [{ type: 'recipe', id: 'eggs' }, { type: 'food', id: 'biltong', unit: 'serving' }] },
+  };
+  // Monday: ¼ pie 352.5 + eggs 143 + biltong 118.3 = 613.8 kcal. Swap the pie (meal 0).
+  const s = swapOptions(data, p, 0, 0, 700);
+  assert.deepEqual(s.suggested.map((o) => o.item.id), ['eggs', 'biltong']); // closest to 352.5 first
+  assert.ok(s.suggested.every((o) => o.fits));
+  // A tight maximum blocks options that would push the day over.
+  const tight = swapOptions(data, p, 0, 0, 450);
+  assert.equal(tight.suggested.find((o) => o.item.id === 'eggs').fits, true); // 613.8 - 352.5 + 143 = 404
+  // "More" offers the other recipes (the pie itself is excluded as it's the current meal).
+  assert.deepEqual(s.more.map((o) => o.item.id), []);
+  const swapped = withSwap(p, 0, 0, s.suggested[0].meal);
+  assert.equal(swapped.days[0].meals[0].id, 'eggs');
+  assert.equal(p.days[0].meals[0].id, 'pie'); // original untouched
 });

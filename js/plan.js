@@ -138,3 +138,38 @@ export function parseTicks(settings = {}, plan) {
 }
 export const planKey = (plan) => `${plan.start || ''}|${plan.title || ''}`;
 export const ticksValue = (plan, have) => JSON.stringify({ plan: planKey(plan), have: [...have] });
+
+/**
+ * Things a planned meal can be swapped for. `plan.options[slot]` lists suggestions
+ * ({ type, id }); every other Cookbook recipe is offered under "more". Each option says
+ * what the day would total after the swap and whether that stays within `maxKcal`
+ * (0 = no limit). Sorted by how close its calories are to the current meal.
+ */
+export function swapOptions(data, plan, dayIndex, mealIndex, maxKcal = 0) {
+  const day = plan.days[dayIndex];
+  const current = day.meals[mealIndex];
+  const cur = mealNutrition(data, current).n;
+  const dayTotal = day.meals.reduce((t, m) => t + mealNutrition(data, m).n.kcal, 0);
+  const same = (o) => o.type === current.type && o.id === current.id;
+  const build = (o) => {
+    const meal = { slot: current.slot, type: o.type, id: o.id, qty: o.qty ?? 1, unit: o.unit || 'serving' };
+    const { item, n } = mealNutrition(data, meal);
+    if (!item) return null;
+    const newTotal = dayTotal - cur.kcal + n.kcal;
+    return { meal, item, n, diff: n.kcal - cur.kcal, newTotal, fits: !maxKcal || newTotal <= maxKcal + 0.5 };
+  };
+  const byCloseness = (a, b) => Math.abs(a.diff) - Math.abs(b.diff) || a.item.name.localeCompare(b.item.name);
+  const pool = ((plan.options || {})[current.slot] || []).filter((o) => !same(o));
+  const suggested = pool.map(build).filter(Boolean).sort(byCloseness);
+  const taken = new Set([...pool.map((o) => `${o.type}:${o.id}`), `${current.type}:${current.id}`]);
+  const more = data.recipes.filter((r) => !taken.has(`recipe:${r.id}`))
+    .map((r) => build({ type: 'recipe', id: r.id })).filter(Boolean).sort(byCloseness);
+  return { current: { ...current, n: cur }, dayTotal, suggested, more };
+}
+
+/** A copy of the plan with one meal replaced. */
+export function withSwap(plan, dayIndex, mealIndex, meal) {
+  const copy = JSON.parse(JSON.stringify(plan));
+  copy.days[dayIndex].meals[mealIndex] = meal;
+  return copy;
+}
