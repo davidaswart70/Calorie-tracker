@@ -897,3 +897,5 @@ body[data-screen="bar"] .page-head .icon-btn { background: var(--butter); color:
 .shop-check input:checked + span::after { content: ""; position: absolute; left: 8px; top: 3px; width: 6px; height: 12px; border: solid var(--on-green); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
 .shop-check input:focus-visible + span { box-shadow: 0 0 0 3px var(--green-soft); }
 .shop-item.got .title { text-decoration: line-through; color: var(--text-3); }
+.list li.disabled { opacity: 0.45; }
+.plan-day .over { color: var(--red); font-weight: 600; }
