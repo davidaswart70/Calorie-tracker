@@ -87,12 +87,12 @@ export function openLogSheet(app, pre = null, date = N.dateStr()) {
   });
 }
 
-function showAmountForm(app, body, close, { type, item }, date) {
+function showAmountForm(app, body, close, { type, item, qty: preQty, unit: preUnit }, date) {
   const units = N.unitsFor(app.data, type, item);
   const composite = N.isComposite(app.data, type, item);
   let editor = null; // set when the ingredients are changed for this one entry
-  const defUnit = units.includes('serving') ? 'serving' : units[0];
-  const defQty = defUnit === 'serving' ? 1 : 100;
+  const defUnit = units.includes(preUnit) ? preUnit : units.includes('serving') ? 'serving' : units[0];
+  const defQty = units.includes(preUnit) && N.num(preQty) > 0 ? N.num(preQty) : defUnit === 'serving' ? 1 : 100;
   const unitName = (u) => (u === 'serving'
     ? (N.isComposite(app.data, type, item) || item.unit === 'serving' ? 'serving' : `serving (${fmt0(item.servingSize)} ${item.unit})`)
     : u);
