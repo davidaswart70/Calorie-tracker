@@ -883,3 +883,17 @@ body[data-screen="bar"] .page-head .icon-btn { background: var(--butter); color:
 
 /* --- Emoji vs line icon (glyph() renders both; Kitchen shows the emoji, Glass the icon) --- */
 .ico { display: none; width: 1em; height: 1em; vertical-align: -0.15em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Week menu & shopping list ---------- */
+.plan-day.today { box-shadow: 0 0 0 2px var(--green), var(--glass-shadow); }
+.today-tag { font-size: 12px; font-weight: 700; color: var(--on-green); background: var(--green); border-radius: 999px; padding: 2px 8px; vertical-align: middle; }
+.plan-day .notice svg { vertical-align: -2px; }
+.shop-item { display: flex; align-items: center; gap: 12px; }
+.shop-item .title { white-space: normal; }
+.shop-check { position: relative; flex: none; width: 26px; height: 26px; cursor: pointer; }
+.shop-check input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.shop-check span { position: absolute; inset: 0; border: 2px solid var(--line); border-radius: 8px; background: var(--field); transition: background 0.15s, border-color 0.15s; }
+.shop-check input:checked + span { background: var(--green); border-color: var(--green); }
+.shop-check input:checked + span::after { content: ""; position: absolute; left: 8px; top: 3px; width: 6px; height: 12px; border: solid var(--on-green); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.shop-check input:focus-visible + span { box-shadow: 0 0 0 3px var(--green-soft); }
+.shop-item.got .title { text-decoration: line-through; color: var(--text-3); }

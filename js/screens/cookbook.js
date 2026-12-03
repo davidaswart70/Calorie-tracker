@@ -1,17 +1,32 @@
 // Our Cookbook: recipes made from Fridge/Bar items.
 import * as N from '../nutrition.js';
-import { esc, fmt0, kcal, kj, macroLine, sourceBadge, openSheet, saveInBackground, icon } from '../ui.js';
+import { esc, fmt0, kcal, kj, macroLine, sourceBadge, openSheet, saveInBackground, icon, seg, wireSegs } from '../ui.js';
+import { renderMenu, renderShopping } from './menu.js';
 import { ingredientEditor, previewTotals } from './ingredients.js';
 import { openLogSheet } from './log.js';
 
-export function render(el, app) {
-  const recipes = [...app.data.recipes].sort((a, b) => a.name.localeCompare(b.name));
+const TABS = [['recipes', 'Recipes'], ['menu', 'Week menu'], ['shop', 'Shopping']];
 
+export function render(el, app) {
+  const tab = app.state.cookTab || 'recipes';
   el.innerHTML = `
     <header class="page-head">
       <div><p class="eyebrow">Family favourites</p><h1>Our Cookbook</h1></div>
-      <button class="icon-btn" id="add" aria-label="Add recipe">${icon.plus}</button>
+      ${tab === 'recipes' ? `<button class="icon-btn" id="add" aria-label="Add recipe">${icon.plus}</button>` : ''}
     </header>
+    <div style="margin-bottom:14px">${seg('cooktab', TABS, tab)}</div>
+    <div id="cook-body"></div>`;
+  wireSegs(el, (name, t) => { if (name !== 'cooktab') return; app.state.cookTab = t; render(el, app); });
+  const box = el.querySelector('#cook-body');
+  if (tab === 'menu') return renderMenu(box, app);
+  if (tab === 'shop') return renderShopping(box, app);
+  renderRecipes(box, el, app);
+}
+
+function renderRecipes(box, el, app) {
+  const recipes = [...app.data.recipes].sort((a, b) => a.name.localeCompare(b.name));
+
+  box.innerHTML = `
     ${recipes.length ? `<div class="recipe-box">${recipes.map((r, i) => {
         const one = N.nutritionFor(app.data, 'recipe', r, 1, 'serving');
         const ings = N.ingredientsOf(app.data, 'recipe', r.id).map((g) => N.findItem(app.data, g.itemType, g.itemId)?.name).filter(Boolean);
@@ -26,9 +41,9 @@ export function render(el, app) {
       }).join('')}</div>`
       : `<section class="card glass"><div class="empty"><p>No recipes yet. Recipes are built from items in Our Fridge and Our Bar.</p><button class="btn" id="add2">${icon.plus} Add a recipe</button></div></section>`}`;
 
-  el.querySelectorAll('[data-id]').forEach((li) => (li.onclick = () => openRecipeForm(app, recipes.find((r) => r.id === li.dataset.id))));
+  box.querySelectorAll('[data-id]').forEach((li) => (li.onclick = () => openRecipeForm(app, recipes.find((r) => r.id === li.dataset.id))));
   el.querySelector('#add').onclick = () => openRecipeForm(app);
-  el.querySelector('#add2')?.addEventListener('click', () => openRecipeForm(app));
+  box.querySelector('#add2')?.addEventListener('click', () => openRecipeForm(app));
 }
 
 function openRecipeForm(app, recipe = null) {
