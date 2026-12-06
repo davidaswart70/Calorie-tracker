@@ -39,7 +39,7 @@ export function mealIngredients(data, meal, item) {
 }
 
 const GROUPS = [
-  ['frozen', 'Frozen & treats', /paddle|ice lolly|ice cream|\(raw\/frozen\)|frozen/i],
+  ['frozen', 'Frozen & treats', /paddle|ice lolly|fruit ice|ice cream|\(raw\/frozen\)|frozen/i],
   ['pantry', 'Pantry & bakery', /paste|pur[eé]e|sauce|stock|cube|\boil\b|mustard|mayo|pasta|penne|rice|bread|tortilla|wrap|\broll|\bbun\b|muffin|weet|chia|popcorn|syrup|flour/i],
   ['dairy', 'Dairy & eggs', /milk|yoghurt|yogurt|cheese|cottage|\begg|butter|cream/i],
   ['meat', 'Meat & fish', /chicken|pork|beef|mince|hake|fish|\bham\b|bacon|biltong|sausage|russian|trout|salmon|tuna|steak/i],
