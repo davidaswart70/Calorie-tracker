@@ -127,21 +127,28 @@ export function amountLabel(line) {
       : `${round(qty)} ${unit}`;
   if (/\begg/i.test(item.name) && N.num(item.servingSize) > 0) text += ` (≈ ${Math.ceil(qty / N.num(item.servingSize) - 0.2)} eggs)`;
   // Meat is weighed cooked in the recipes but bought raw: it loses about a quarter of its weight.
-  else if (unit === 'g' && /^cooked\b/i.test(item.name) && !/bone in/i.test(item.name)) text += ` (buy ≈ ${Math.round(qty / 0.75 / 10) * 10} g raw)`;
+  else if (unit === 'g' && /^cooked\b/i.test(item.name) && !/bone in/i.test(item.name)) { const raw = Math.round(qty / 0.75 / 10) * 10; text += ` (buy ≈ ${raw >= 1000 ? `${Math.round(raw / 100) / 10} kg` : `${raw} g`} raw)`; }
   return text;
 }
 
 /** Saved ticks for this plan: Set of item keys you already have. */
-export function parseTicks(settings = {}, plan) {
-  try {
-    const t = JSON.parse(settings.shoppingTicks || '');
-    return new Set(t && t.plan === planKey(plan) && Array.isArray(t.have) ? t.have : []);
-  } catch {
-    return new Set();
-  }
+export function parseTicks(settings = {}, plan, localValue = '') {
+  const read = (v) => {
+    try {
+      const t = JSON.parse(v || '');
+      return t && t.plan === planKey(plan) && Array.isArray(t.have) ? { have: t.have, at: Number(t.at) || 0 } : null;
+    } catch {
+      return null;
+    }
+  };
+  // The sheet syncs between devices; this device's copy wins when it is newer (e.g. saved offline).
+  const sheet = read(settings.shoppingTicks);
+  const local = read(localValue);
+  const pick = local && (!sheet || local.at > sheet.at) ? local : sheet;
+  return new Set(pick ? pick.have : []);
 }
 export const planKey = (plan) => `${plan.start || ''}|${plan.title || ''}`;
-export const ticksValue = (plan, have) => JSON.stringify({ plan: planKey(plan), have: [...have] });
+export const ticksValue = (plan, have, at = Date.now()) => JSON.stringify({ plan: planKey(plan), have: [...have], at });
 
 /**
  * Things a planned meal can be swapped for. `plan.options[slot]` lists suggestions

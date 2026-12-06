@@ -96,3 +96,11 @@ test('today in the plan and which meals are logged', () => {
   assert.deepEqual(loggedFlags(meals, [{ type: 'recipe', itemId: 'eggs' }]), [true, false, false]);
   assert.deepEqual(loggedFlags(meals, [{ type: 'recipe', itemId: 'eggs' }, { type: 'recipe', itemId: 'eggs' }, { type: 'food', itemId: 'biltong' }]), [true, true, true]);
 });
+
+test('ticks: the newer of the sheet and this device wins', () => {
+  const sheet = ticksValue(plan, new Set(['food:egg']), 100);
+  const local = ticksValue(plan, new Set(['food:egg', 'food:onion']), 200);
+  assert.deepEqual([...parseTicks({ shoppingTicks: sheet }, plan, local)], ['food:egg', 'food:onion']);
+  assert.deepEqual([...parseTicks({ shoppingTicks: local }, plan, sheet)], ['food:egg', 'food:onion']);
+  assert.deepEqual([...parseTicks({}, plan, sheet)], ['food:egg']);
+});
