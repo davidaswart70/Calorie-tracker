@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePlan, planDays, shoppingList, amountLabel, parseTicks, ticksValue, swapOptions, withSwap } from '../js/plan.js';
+import { parsePlan, planDays, shoppingList, amountLabel, parseTicks, ticksValue, swapOptions, withSwap, dayIndexFor, loggedFlags } from '../js/plan.js';
 
 const foods = [
   { id: 'mince', name: 'Beef mince', unit: 'g', kcal: 250, protein: 17.5, carbs: 0, fat: 20, source: 'estimated' },
@@ -86,4 +86,13 @@ test('shopping groups and raw weights for cooked meat', () => {
   assert.equal(by.cab.group, 'veg');
   assert.equal(by.pp.group, 'frozen');
   assert.equal(amountLabel(by.ck), '300 g (buy ≈ 400 g raw)');
+});
+
+test('today in the plan and which meals are logged', () => {
+  assert.equal(dayIndexFor(plan, '2026-12-08'), 1);
+  assert.equal(dayIndexFor(plan, '2026-12-06'), -1);
+  assert.equal(dayIndexFor(plan, '2026-12-09'), -1); // plan has 2 days
+  const meals = [{ type: 'recipe', id: 'eggs' }, { type: 'food', id: 'biltong' }, { type: 'recipe', id: 'eggs' }];
+  assert.deepEqual(loggedFlags(meals, [{ type: 'recipe', itemId: 'eggs' }]), [true, false, false]);
+  assert.deepEqual(loggedFlags(meals, [{ type: 'recipe', itemId: 'eggs' }, { type: 'recipe', itemId: 'eggs' }, { type: 'food', itemId: 'biltong' }]), [true, true, true]);
 });

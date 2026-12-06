@@ -899,3 +899,6 @@ body[data-screen="bar"] .page-head .icon-btn { background: var(--butter); color:
 .shop-item.got .title { text-decoration: line-through; color: var(--text-3); }
 .list li.disabled { opacity: 0.45; }
 .plan-day .over { color: var(--red); font-weight: 600; }
+#today-menu .menu-row .btn.small { flex: none; padding: 6px 14px; min-height: 34px; }
+#today-menu .menu-row.done .title { color: var(--text-3); text-decoration: line-through; }
+.done-tag { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--green-soft); color: var(--green-strong); font-weight: 800; }
