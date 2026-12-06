@@ -74,3 +74,16 @@ test('swap options keep the day under the maximum', () => {
   assert.equal(swapped.days[0].meals[0].id, 'eggs');
   assert.equal(p.days[0].meals[0].id, 'pie'); // original untouched
 });
+
+test('shopping groups and raw weights for cooked meat', () => {
+  const d2 = { ...data, foods: [...foods,
+    { id: 'bun', name: 'Burger bun (white)', unit: 'g', kcal: 270 }, { id: 'cab', name: 'Cabbage (raw)', unit: 'g', kcal: 25 },
+    { id: 'pp', name: 'Paddle Pop fruit ice lolly', unit: 'ml', servingSize: 57.5, kcal: 67.6 },
+    { id: 'ck', name: 'Cooked chicken breast', unit: 'g', kcal: 149 }] };
+  const p = { days: [{ day: 'Mon', meals: ['bun', 'cab', 'pp', 'ck'].map((id) => ({ slot: 'x', type: 'food', id, qty: 300, unit: 'g' })) }] };
+  const by = Object.fromEntries(shoppingList(d2, p).items.map((l) => [l.item.id, l]));
+  assert.equal(by.bun.group, 'pantry');
+  assert.equal(by.cab.group, 'veg');
+  assert.equal(by.pp.group, 'frozen');
+  assert.equal(amountLabel(by.ck), '300 g (buy ≈ 400 g raw)');
+});
