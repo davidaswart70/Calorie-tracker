@@ -39,13 +39,15 @@ export function mealIngredients(data, meal, item) {
 }
 
 const GROUPS = [
-  ['pantry', 'Pantry & bakery', /paste|pur[eé]e|sauce|stock|cube|\boil\b|mustard|mayo|pasta|penne|rice|bread|tortilla|wrap|roll|muffin|weet|chia|popcorn|syrup|flour/i],
+  ['frozen', 'Frozen & treats', /paddle|ice lolly|ice cream|\(raw\/frozen\)|frozen/i],
+  ['pantry', 'Pantry & bakery', /paste|pur[eé]e|sauce|stock|cube|\boil\b|mustard|mayo|pasta|penne|rice|bread|tortilla|wrap|\broll|\bbun\b|muffin|weet|chia|popcorn|syrup|flour/i],
   ['dairy', 'Dairy & eggs', /milk|yoghurt|yogurt|cheese|cottage|\begg|butter|cream/i],
   ['meat', 'Meat & fish', /chicken|pork|beef|mince|hake|fish|\bham\b|bacon|biltong|sausage|russian|trout|salmon|tuna|steak/i],
-  ['veg', 'Fruit & veg', /onion|potato|tomato|lettuce|spinach|avocado|avo|broccoli|cauliflower|veg|carrot|bean|corn|pepper|fruit|apple|banana|lemon/i],
-  ['frozen', 'Frozen & treats', /paddle|ice|lolly|frozen/i],
+  ['veg', 'Fruit & veg', /onion|potato|tomato|lettuce|spinach|avocado|avo|broccoli|cauliflower|cabbage|veg|carrot|bean|corn|pepper|fruit|apple|banana|lemon/i],
 ];
-export const GROUP_ORDER = [...GROUPS.map(([id, label]) => ({ id, label })), { id: 'other', label: 'Other' }];
+const ORDER = ['veg', 'meat', 'dairy', 'pantry', 'frozen'];
+const LABELS = Object.fromEntries(GROUPS.map(([id, label]) => [id, label]));
+export const GROUP_ORDER = [...ORDER.map((id) => ({ id, label: LABELS[id] })), { id: 'other', label: 'Other' }];
 const groupOf = (name) => (GROUPS.find(([, , re]) => re.test(name)) || ['other'])[0];
 
 /**
@@ -124,6 +126,8 @@ export function amountLabel(line) {
     : unit === 'ml' && qty >= 1000 ? `${Math.round(qty / 100) / 10} L`
       : `${round(qty)} ${unit}`;
   if (/\begg/i.test(item.name) && N.num(item.servingSize) > 0) text += ` (≈ ${Math.ceil(qty / N.num(item.servingSize) - 0.2)} eggs)`;
+  // Meat is weighed cooked in the recipes but bought raw: it loses about a quarter of its weight.
+  else if (unit === 'g' && /^cooked\b/i.test(item.name) && !/bone in/i.test(item.name)) text += ` (buy ≈ ${Math.round(qty / 0.75 / 10) * 10} g raw)`;
   return text;
 }
 
