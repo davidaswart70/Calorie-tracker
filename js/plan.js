@@ -177,3 +177,28 @@ export function withSwap(plan, dayIndex, mealIndex, meal) {
   copy.days[dayIndex].meals[mealIndex] = meal;
   return copy;
 }
+
+/** Index of the plan day that falls on `date`, or -1. */
+export function dayIndexFor(plan, date) {
+  if (!plan || !plan.start) return -1;
+  const i = Math.round((Date.parse(`${date}T12:00:00`) - Date.parse(`${plan.start}T12:00:00`)) / 864e5);
+  return i >= 0 && i < plan.days.length ? i : -1;
+}
+
+/**
+ * Which planned meals already have a matching log entry that day (same item).
+ * If an item is planned twice, it counts as done once for each matching entry.
+ */
+export function loggedFlags(meals, dayLogs) {
+  const counts = new Map();
+  for (const l of dayLogs) {
+    const k = `${l.type}:${l.itemId}`;
+    counts.set(k, (counts.get(k) || 0) + 1);
+  }
+  return meals.map((m) => {
+    const k = `${m.type}:${m.id}`;
+    const n = counts.get(k) || 0;
+    if (n > 0) counts.set(k, n - 1);
+    return n > 0;
+  });
+}

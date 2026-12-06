@@ -6,6 +6,7 @@ import { fitsCard, wireFitsCard, fastingCard, wireFastingCard } from './today-ca
 import { wrappedBanner, wireWrappedBanner } from './wrapped-view.js';
 import { openMealSheet, openDrinkSheet } from './meal.js';
 import { streakStrip, wireStreakStrip } from './awards-view.js';
+import { todayMenuCard, wireTodayMenu } from './menu.js';
 
 export function render(el, app) {
   const today = N.dateStr();
@@ -26,6 +27,7 @@ export function render(el, app) {
       <button class="btn" id="log-drink">${icon.plus} Drink</button>
       <button class="btn secondary" id="log-ex">${icon.flame} Exercise</button>
     </div>
+    ${todayMenuCard(app)}
     ${wrappedBanner(app)}
     ${fitsCard(app, day, target)}
     ${fastingCard(app)}
@@ -50,6 +52,7 @@ export function render(el, app) {
   wireFitsCard(el, app, day, target);
   wireFastingCard(el, app);
   wireWrappedBanner(el, app);
+  wireTodayMenu(el, app);
 
   // Animate the ring from empty.
   const ring = el.querySelector('.ring .value');

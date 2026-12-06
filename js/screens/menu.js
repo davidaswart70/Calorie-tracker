@@ -1,10 +1,60 @@
 // Week menu and shopping list (shown as tabs on the Cookbook screen).
 import * as N from '../nutrition.js';
 import { esc, fmt0, fmt1, kcal, kj, macroLine, sourceBadge, openSheet, icon, toast, prettyDate, saveInBackground } from '../ui.js';
-import { parsePlan, planDays, mealIngredients, shoppingList, amountLabel, parseTicks, ticksValue, GROUP_ORDER, swapOptions, withSwap } from '../plan.js';
+import { parsePlan, planDays, mealIngredients, shoppingList, amountLabel, parseTicks, ticksValue, GROUP_ORDER, swapOptions, withSwap, dayIndexFor, loggedFlags } from '../plan.js';
 import { openLogSheet } from './log.js';
 
 const noPlan = '<section class="card glass"><div class="empty"><p>No week menu yet. Ask Claude to make one and it will show up here.</p></div></section>';
+
+// ---------- Today's menu (Home) ----------
+
+const nowTime = () => new Date().toTimeString().slice(0, 5);
+const r1 = (v) => Math.round(v * 10) / 10;
+
+/** Card on Home with today's planned meals; each can be logged with one tap. */
+export function todayMenuCard(app) {
+  const plan = parsePlan(app.data.settings);
+  const today = N.dateStr();
+  const i = dayIndexFor(plan, today);
+  if (i < 0) return '';
+  const day = planDays(app.data, plan)[i];
+  const done = loggedFlags(day.meals, N.dayTotals(app.data.logs, today).entries);
+  const left = day.meals.filter((m, j) => !done[j] && m.item);
+  return `<section class="card glass" id="today-menu">
+    <div class="card-head"><h2>Today’s menu</h2>
+      <span class="small muted num">${fmt0(day.total.kcal)} kcal planned</span></div>
+    ${day.prep ? `<div class="notice ok" style="margin-bottom:8px">${esc(day.prep)}</div>` : ''}
+    <ul class="list">${day.meals.map((m, j) => `
+      <li class="menu-row${done[j] ? ' done' : ''}">
+        <div class="grow"><div class="sub">${esc(m.slot || '')}</div>
+          <div class="title">${esc(m.item ? m.item.name : '(deleted item)')}${m.unit === 'serving' ? (N.num(m.qty) !== 1 ? ` × ${fmt1(m.qty)}` : '') : ` · ${fmt0(m.qty)} ${esc(m.unit)}`}</div></div>
+        <div class="value num">${fmt0(m.n.kcal)}<small>kcal</small></div>
+        ${done[j] ? '<span class="done-tag" aria-label="Logged">✓</span>'
+          : m.item ? `<button class="btn small" data-plan-log="${j}">Log</button>` : ''}
+      </li>`).join('')}</ul>
+    ${left.length > 1 ? `<p class="tiny" style="margin:8px 0 0">${left.length} still to log · tap Log as you eat each one.</p>` : ''}
+    <a class="tiny" href="#cookbook" id="open-week" style="display:inline-block;margin-top:6px">See the whole week →</a>
+  </section>`;
+}
+
+export function wireTodayMenu(el, app) {
+  const card = el.querySelector('#today-menu');
+  if (!card) return;
+  const plan = parsePlan(app.data.settings);
+  const day = planDays(app.data, plan)[dayIndexFor(plan, N.dateStr())];
+  card.querySelector('#open-week').onclick = () => { app.state.cookTab = 'menu'; };
+  card.querySelectorAll('[data-plan-log]').forEach((btn) => {
+    btn.onclick = () => {
+      const m = day.meals[btn.dataset.planLog];
+      btn.disabled = true;
+      saveInBackground(app, () => app.store.add('logs', {
+        date: N.dateStr(), time: nowTime(), type: m.type, itemId: m.item.id, name: m.item.name,
+        quantity: N.num(m.qty ?? 1), unit: m.unit || 'serving',
+        kcal: r1(m.n.kcal), protein: r1(m.n.protein), carbs: r1(m.n.carbs), fat: r1(m.n.fat), source: m.n.source,
+      }), `Logged ${m.item.name}`);
+    };
+  });
+}
 
 // ---------- Week menu ----------
 
