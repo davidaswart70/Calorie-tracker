@@ -160,13 +160,29 @@ function openSwapSheet(app, plan, dayIndex, mealIndex, maxKcal) {
 
 // ---------- Shopping list ----------
 
+const TICKS_KEY = 'calorie-tracker-shopping';
+const readLocal = () => { try { return localStorage.getItem(TICKS_KEY) || ''; } catch { return ''; } };
+const writeLocal = (v) => { try { localStorage.setItem(TICKS_KEY, v); } catch { /* private mode */ } };
 let saveTimer = null;
+let pending = null; // ticks not yet confirmed by the sheet
+
+// If the app is closed right after a tick, send the last change anyway.
+window.addEventListener('pagehide', () => {
+  if (!pending || !app0) return;
+  const conn = app0.store.getConnection?.();
+  if (conn && navigator.sendBeacon) {
+    navigator.sendBeacon(conn.url, JSON.stringify({ passcode: conn.passcode, action: 'saveSettings', values: { shoppingTicks: pending } }));
+  }
+});
+let app0 = null;
 
 export function renderShopping(el, app) {
+  app0 = app;
   const plan = parsePlan(app.data.settings);
   if (!plan) { el.innerHTML = noPlan; return; }
   const { items, batches } = shoppingList(app.data, plan);
-  const have = parseTicks(app.data.settings, plan);
+  const have = parseTicks(app.data.settings, plan, readLocal());
+  let status = '';
 
   const row = (l) => `
     <li class="shop-item${have.has(l.key) ? ' got' : ''}" data-key="${esc(l.key)}">
@@ -182,7 +198,8 @@ export function renderShopping(el, app) {
     el.innerHTML = `
       <section class="card glass">
         <div class="card-head"><h2>Shopping list</h2><span class="small muted num">${toBuy.length} to buy · ${got.length} got</span></div>
-        <p class="small muted" style="margin:-4px 0 10px">For the whole week menu. Tick what you already have; what's left is what to buy.</p>
+        <p class="small muted" style="margin:-4px 0 10px">For the whole week menu. Tap an item to tick it off (already have it, or bought). Ticks are remembered and sync to your other devices.</p>
+        <p class="tiny" id="tick-status" style="margin:-4px 0 10px">${esc(status)}</p>
         ${batches.length ? `<p class="tiny" style="margin:0 0 10px">${batches.map((b) => `${esc(b.name)}: cook ${b.times === 1 ? 'once' : `${b.times}×`} (makes ${fmt0(b.makes)}, menu uses ${fmt0(b.used)})`).join(' · ')}</p>` : ''}
         <div class="grid-2"><button class="btn ghost small" id="share">Share list</button>
           <button class="btn ghost small" id="reset">Untick all</button></div>
@@ -193,13 +210,16 @@ export function renderShopping(el, app) {
       }).join('') : '<section class="card glass"><div class="empty"><p>You have everything for the week.</p></div></section>'}
       ${got.length ? `<section class="card glass"><h2 class="small" style="margin:0 0 6px">Got it</h2><ul class="list">${got.map(row).join('')}</ul></section>` : ''}`;
 
-    el.querySelectorAll('.shop-item input').forEach((box) => {
-      box.onchange = () => {
-        const key = box.closest('.shop-item').dataset.key;
-        if (box.checked) have.add(key); else have.delete(key);
-        persist();
-        draw();
-      };
+    const toggle = (key, on) => {
+      if (on) have.add(key); else have.delete(key);
+      persist();
+      draw();
+    };
+    el.querySelectorAll('.shop-item').forEach((li) => {
+      const box = li.querySelector('input');
+      box.onchange = () => toggle(li.dataset.key, box.checked);
+      // The whole row is a big tap target.
+      li.onclick = (e) => { if (!e.target.closest('.shop-check')) toggle(li.dataset.key, !have.has(li.dataset.key)); };
     });
     el.querySelector('#reset').onclick = () => {
       if (!have.size || !confirm('Untick everything on the list?')) return;
@@ -210,14 +230,25 @@ export function renderShopping(el, app) {
     el.querySelector('#share').onclick = () => shareList(toBuy);
   };
 
-  // Ticks are saved quietly to the sheet (so they sync between devices) a moment after the last change.
+  // Ticks are kept on this device straight away, then saved quietly to the sheet
+  // (so they sync between devices) a moment after the last change.
+  const setStatus = (text) => {
+    status = text;
+    const s = el.querySelector('#tick-status');
+    if (s) s.textContent = text;
+  };
   const persist = () => {
     const value = ticksValue(plan, have);
+    writeLocal(value);
     app.data.settings.shoppingTicks = value;
+    pending = value;
+    setStatus('Saving…');
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      app.store.saveSettings({ shoppingTicks: value }).catch((err) => toast(err.message || 'Ticks not saved.', 'error'));
-    }, 1200);
+      app.store.saveSettings({ shoppingTicks: value })
+        .then(() => { if (pending === value) pending = null; setStatus('Saved ✓'); })
+        .catch(() => setStatus('Saved on this phone. It will sync to the sheet next time you tick.'));
+    }, 600);
   };
 
   draw();
